@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Building2, Power, LogOut, ExternalLink } from "lucide-react";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/AuthContext";
+import { empresaService } from "../../services/empresaService";
 import { ModalEmpresa } from "../../components/superadmin/ModalEmpresa";
 import type { Empresa } from "../../types/database";
 import logoAppSoft from "../../assets/logo-appsoft-orange-semFundo.png";
 
 /**
- * Tela principal do SuperAdmin (AppSoft).
- * Lista todas as distribuidoras clientes, permite ativar/inativar e acessar o painel de testes.
+ * Painel Master da AppSoft (SuperAdmin).
+ * Exibe todas as distribuidoras cadastradas e permite ativar/inativar clientes.
  */
 export function SuperAdminEmpresas() {
   const { sair } = useAuth();
@@ -19,25 +19,22 @@ export function SuperAdminEmpresas() {
   const [carregando, setCarregando] = useState(true);
   const [modalAberto, setModalAberto] = useState(false);
 
-  /** Busca todas as distribuidoras no banco */
+  /** Carrega a lista usando o serviço centralizado */
   async function carregarEmpresas() {
     setCarregando(true);
-    const { data, error } = await supabase
-      .from("empresas")
-      .select("*")
-      .order("criado_em", { ascending: false });
-
-    if (!error && data) {
-      setEmpresas(data);
+    try {
+      const lista = await empresaService.listarTodas();
+      setEmpresas(lista);
+    } finally {
+      setCarregando(false);
     }
-    setCarregando(false);
   }
 
   useEffect(() => {
     carregarEmpresas();
   }, []);
 
-  /** Ativa ou inativa uma distribuidora */
+  /** Alterna o status Ativo/Inativo com atualização imediata na tela */
   async function alternarStatusEmpresa(empresa: Empresa) {
     const novoStatus = !empresa.ativo;
 
@@ -47,12 +44,10 @@ export function SuperAdminEmpresas() {
       ),
     );
 
-    const { error } = await supabase
-      .from("empresas")
-      .update({ ativo: novoStatus })
-      .eq("id", empresa.id);
-
-    if (error) {
+    try {
+      await empresaService.alterarStatus(empresa.id, novoStatus);
+    } catch {
+      // Se falhar no banco, recarrega o estado real
       carregarEmpresas();
     }
   }
@@ -118,7 +113,7 @@ export function SuperAdminEmpresas() {
           </button>
         </div>
 
-        {/* Listagem em Cards */}
+        {/* Listagem */}
         {carregando ? (
           <div className="text-center py-12 text-gray-500">
             Carregando distribuidoras...

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   Package,
   ShoppingBag,
@@ -8,6 +8,7 @@ import {
   LogOut,
   Menu,
   X,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import logoAppSoft from "../../assets/logo-appsoft-orange-semFundo.png";
@@ -18,15 +19,16 @@ interface AdminLayoutProps {
 }
 
 /**
- * Moldura principal do Painel Administrativo.
- * Gerencia a navegação lateral, exibição da marca da distribuidora (White-Label)
- * e assinatura visual da AppSoft no rodapé do menu.
+ * Moldura principal do Painel Administrativo da Distribuidora.
+ * Exibe o menu lateral, o nome da distribuidora logada e um botão de retorno
+ * caso o usuário seja o SuperAdmin da AppSoft.
  */
 export function AdminLayout({ children, titulo }: AdminLayoutProps) {
   const { empresa, perfil, sair } = useAuth();
+  const navigate = useNavigate();
   const [menuAbertoMobile, setMenuAbertoMobile] = useState(false);
 
-  // Itens de navegação do painel da distribuidora
+  // Links do menu lateral da distribuidora
   const linksMenu = [
     { to: "/admin/pedidos", label: "Pedidos em Tempo Real", icon: ShoppingBag },
     { to: "/admin/produtos", label: "Produtos & Fardos", icon: Package },
@@ -36,7 +38,7 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
 
   return (
     <div className="min-h-screen flex bg-gray-100">
-      {/* Overlay escuro para fechar o menu no celular */}
+      {/* Fundo escuro no celular quando o menu está aberto */}
       {menuAbertoMobile && (
         <div
           onClick={() => setMenuAbertoMobile(false)}
@@ -44,7 +46,7 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
         />
       )}
 
-      {/* Barra Lateral (Sidebar) - Usa a cor secundária (#1E2738 padrão) */}
+      {/* Barra Lateral (Sidebar) */}
       <aside
         className={`fixed lg:static inset-y-0 left-0 z-30 w-64 bg-[#1E2738] text-white flex flex-col justify-between transition-transform duration-200 ${
           menuAbertoMobile
@@ -53,7 +55,21 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
         }`}
       >
         <div>
-          {/* Topo do Menu: Nome da Distribuidora (Tenant) */}
+          {/* Botão exclusivo para o SuperAdmin voltar ao Painel Master SaaS */}
+          {perfil?.papel === "superadmin" && (
+            <div className="p-3 bg-black/25 border-b border-white/10">
+              <button
+                type="button"
+                onClick={() => navigate("/superadmin")}
+                className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[#FF7A00]/20 hover:bg-[#FF7A00]/30 text-[#FF7A00] text-xs font-semibold transition cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Voltar ao Painel Master</span>
+              </button>
+            </div>
+          )}
+
+          {/* Topo do Menu: Nome da Distribuidora */}
           <div className="p-5 border-b border-white/10 flex items-center justify-between">
             <div>
               <span className="text-xs uppercase tracking-wider text-gray-400 block">
@@ -64,6 +80,7 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
               </h2>
             </div>
             <button
+              type="button"
               onClick={() => setMenuAbertoMobile(false)}
               className="lg:hidden text-gray-400 hover:text-white"
             >
@@ -96,7 +113,7 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
           </nav>
         </div>
 
-        {/* Rodapé da Sidebar: Usuário logado + Marca AppSoft */}
+        {/* Rodapé da Sidebar: Usuário logado + Logo Oficial AppSoft */}
         <div className="p-4 border-t border-white/10 space-y-4">
           <div className="flex items-center justify-between">
             <div className="truncate">
@@ -108,6 +125,7 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
               </p>
             </div>
             <button
+              type="button"
               onClick={sair}
               title="Sair do sistema"
               className="p-2 text-gray-400 hover:text-red-400 hover:bg-white/5 rounded-lg transition cursor-pointer"
@@ -116,18 +134,21 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
             </button>
           </div>
 
-          {/* Assinatura institucional da AppSoft */}
-          <div className="pt-2 border-t border-white/5 flex items-center justify-center opacity-80">
-            <img src={logoAppSoft} alt="AppSoft" className="h-9" />
+          <div className="pt-2 border-t border-white/5 flex items-center justify-center opacity-90">
+            <img
+              src={logoAppSoft}
+              alt="AppSoft"
+              className="h-9 w-auto object-contain"
+            />
           </div>
         </div>
       </aside>
 
       {/* Área Principal de Conteúdo */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Cabeçalho Superior */}
         <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center gap-4">
           <button
+            type="button"
             onClick={() => setMenuAbertoMobile(true)}
             className="lg:hidden p-2 text-gray-600 hover:bg-gray-100 rounded-lg"
           >
@@ -136,7 +157,6 @@ export function AdminLayout({ children, titulo }: AdminLayoutProps) {
           <h1 className="text-xl font-bold text-[#1E2738]">{titulo}</h1>
         </header>
 
-        {/* Conteúdo Dinâmico da Página */}
         <main className="flex-1 p-6 overflow-y-auto">{children}</main>
       </div>
     </div>

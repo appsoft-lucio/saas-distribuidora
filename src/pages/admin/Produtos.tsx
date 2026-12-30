@@ -1,66 +1,52 @@
 import { useEffect, useState } from "react";
 import { Plus, Search } from "lucide-react";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/AuthContext";
+import {
+  produtoService,
+  type ProdutoComEmbalagens,
+} from "../../services/produtoService";
 import { AdminLayout } from "../../components/admin/AdminLayout";
 import { ModalProduto } from "../../components/admin/ModalProduto";
-import type { Produto, ProdutoEmbalagem } from "../../types/database";
 import produtoPlaceholder from "../../assets/produto-placeholder.svg";
 
 /**
- * Estende a interface base do Produto para incluir o array de embalagens
- * (Unidade, Fardo, Caixa) retornado pelo relacionamento do Supabase.
- */
-interface ProdutoComEmbalagens extends Produto {
-  produtos_embalagens: ProdutoEmbalagem[];
-}
-
-/**
- * Tela principal de Gestão de Produtos e Embalagens do Painel Administrativo.
- * Lista o estoque na menor unidade e exibe as tabelas de preço Varejo e Atacado.
+ * Tela de Gestão de Produtos e Embalagens do Painel Administrativo.
  */
 export function ProdutosAdmin() {
   const { perfil } = useAuth();
 
-  // Estados da listagem, filtro de busca, carregamento e controle do modal
   const [produtos, setProdutos] = useState<ProdutoComEmbalagens[]>([]);
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
   const [modalAberto, setModalAberto] = useState(false);
 
-  /**
-   * Busca todos os produtos e suas respectivas embalagens da distribuidora logada.
-   */
+  /** Busca o catálogo usando o `produtoService` */
   async function carregarProdutos() {
-    if (!perfil?.empresa_id) return;
-    setCarregando(true);
-
-    const { data, error } = await supabase
-      .from("produtos")
-      .select("*, produtos_embalagens(*)")
-      .eq("empresa_id", perfil.empresa_id)
-      .order("nome", { ascending: true });
-
-    if (!error && data) {
-      setProdutos(data as ProdutoComEmbalagens[]);
+    if (!perfil?.empresa_id) {
+      setCarregando(false);
+      return;
     }
 
-    setCarregando(false);
+    setCarregando(true);
+    try {
+      const lista = await produtoService.listarPorEmpresa(perfil.empresa_id);
+      setProdutos(lista);
+    } finally {
+      setCarregando(false);
+    }
   }
 
-  // Carrega o catálogo assim que o perfil/empresa do usuário estiver disponível
   useEffect(() => {
     carregarProdutos();
   }, [perfil?.empresa_id]);
 
-  // Filtra os produtos localmente conforme o texto digitado na busca
   const produtosFiltrados = produtos.filter((p) =>
     p.nome.toLowerCase().includes(busca.toLowerCase()),
   );
 
   return (
     <AdminLayout titulo="Produtos & Embalagens">
-      {/* Barra Superior: Campo de Busca + Botão Novo Produto */}
+      {/* Barra Superior */}
       <div className="flex flex-col sm:flex-row justify-between gap-4 mb-6">
         <div className="relative flex-1 max-w-md">
           <Search className="w-5 h-5 text-gray-400 absolute left-3 top-2.5" />
@@ -83,7 +69,7 @@ export function ProdutosAdmin() {
         </button>
       </div>
 
-      {/* Conteúdo Principal: Carregando, Vazio ou Tabela de Produtos */}
+      {/* Tabela */}
       {carregando ? (
         <div className="text-center py-12 text-gray-500">
           Carregando catálogo...
@@ -114,7 +100,6 @@ export function ProdutosAdmin() {
               <tbody className="divide-y divide-gray-100 text-sm">
                 {produtosFiltrados.map((prod) => (
                   <tr key={prod.id} className="hover:bg-gray-50">
-                    {/* Foto (ou placeholder) + Nome da bebida */}
                     <td className="py-3.5 px-4 flex items-center gap-3">
                       <img
                         src={prod.imagem_url || produtoPlaceholder}
@@ -126,7 +111,6 @@ export function ProdutosAdmin() {
                       </span>
                     </td>
 
-                    {/* Saldo físico na menor unidade */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <span className="font-bold text-gray-800">
                         {prod.estoque_atual}
@@ -134,7 +118,6 @@ export function ProdutosAdmin() {
                       <span className="text-xs text-gray-500">unid.</span>
                     </td>
 
-                    {/* Chips com cada formato de venda e seus preços Varejo/Atacado */}
                     <td className="py-3.5 px-4">
                       <div className="flex flex-wrap gap-1.5">
                         {prod.produtos_embalagens?.map((emb) => (
@@ -155,7 +138,6 @@ export function ProdutosAdmin() {
                       </div>
                     </td>
 
-                    {/* Indicadores de exibição no Delivery e Atacado */}
                     <td className="py-3.5 px-4 whitespace-nowrap space-x-1">
                       {prod.disponivel_delivery && (
                         <span className="px-2 py-0.5 text-xs rounded-full bg-blue-50 text-blue-700 font-medium">
@@ -176,7 +158,6 @@ export function ProdutosAdmin() {
         </div>
       )}
 
-      {/* Modal de Cadastro de Nova Bebida e Embalagens */}
       <ModalProduto
         aberto={modalAberto}
         onFechar={() => setModalAberto(false)}

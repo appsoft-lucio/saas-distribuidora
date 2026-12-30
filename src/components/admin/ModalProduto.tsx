@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { X, Plus, Trash2 } from "lucide-react";
-import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../contexts/AuthContext";
+import { produtoService } from "../../services/produtoService";
 
 interface ModalProdutoProps {
   aberto: boolean;
@@ -83,35 +83,19 @@ export function ModalProduto({
     setErro("");
 
     try {
-      const { data: produtoCriado, error: errProd } = await supabase
-        .from("produtos")
-        .insert({
-          empresa_id: perfil.empresa_id,
-          nome,
-          estoque_atual: Number(estoqueInicial),
-          disponivel_delivery: disponivelDelivery,
-          disponivel_b2b: disponivelB2b,
-        })
-        .select("id")
-        .single();
-
-      if (errProd) throw errProd;
-
-      const payloadEmbalagens = embalagens.map((emb, idx) => ({
+      await produtoService.criarComEmbalagens({
         empresa_id: perfil.empresa_id,
-        produto_id: produtoCriado.id,
-        descricao: emb.descricao,
-        fator_conversao: Number(emb.fator_conversao),
-        preco_varejo: Number(emb.preco_varejo.replace(",", ".")),
-        preco_atacado: Number(emb.preco_atacado.replace(",", ".")),
-        padrao_delivery: idx === 0,
-        padrao_b2b: idx === embalagens.length - 1,
-      }));
-
-      const { error: errEmb } = await supabase
-        .from("produtos_embalagens")
-        .insert(payloadEmbalagens);
-      if (errEmb) throw errEmb;
+        nome,
+        estoque_atual: Number(estoqueInicial),
+        disponivel_delivery: disponivelDelivery,
+        disponivel_b2b: disponivelB2b,
+        embalagens: embalagens.map((emb) => ({
+          descricao: emb.descricao,
+          fator_conversao: Number(emb.fator_conversao),
+          preco_varejo: Number(emb.preco_varejo.replace(",", ".")),
+          preco_atacado: Number(emb.preco_atacado.replace(",", ".")),
+        })),
+      });
 
       setNome("");
       setEstoqueInicial("0");

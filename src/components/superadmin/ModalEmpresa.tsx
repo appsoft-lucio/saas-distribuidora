@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
-import { supabase } from "../../lib/supabase";
+import { empresaService } from "../../services/empresaService";
 import { mascaraCNPJ, mascaraTelefone } from "../../utils/mascaras";
 
 interface ModalEmpresaProps {
@@ -14,21 +14,17 @@ export function ModalEmpresa({
   onFechar,
   onSalvoComSucesso,
 }: ModalEmpresaProps) {
-  // Estados dos campos do formulário
   const [nomeFantasia, setNomeFantasia] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [slug, setSlug] = useState("");
   const [whatsapp, setWhatsapp] = useState("");
   const [corPrimaria, setCorPrimaria] = useState("#FF7A00");
   const [corSecundaria, setCorSecundaria] = useState("#1E2738");
-
-  // Estados de carregamento e mensagem de erro
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
   if (!aberto) return null;
 
-  // Gera automaticamente o link amigável (/loja/nome-da-empresa)
   function handleNomeChange(valorDigitado: string) {
     setNomeFantasia(valorDigitado);
     const slugGerado = valorDigitado
@@ -40,42 +36,39 @@ export function ModalEmpresa({
     setSlug(slugGerado);
   }
 
-  // Envia os dados da nova distribuidora para o Supabase
   async function handleSalvar(e: FormEvent) {
     e.preventDefault();
     setSalvando(true);
     setErro("");
 
-    const { error } = await supabase.from("empresas").insert({
-      nome_fantasia: nomeFantasia,
-      cnpj: cnpj,
-      slug: slug,
-      telefone_whatsapp: whatsapp || null,
-      cor_primaria: corPrimaria,
-      cor_secundaria: corSecundaria,
-      ativo: true,
-    });
+    try {
+      await empresaService.criar({
+        nome_fantasia: nomeFantasia,
+        cnpj,
+        slug,
+        telefone_whatsapp: whatsapp || null,
+        cor_primaria: corPrimaria,
+        cor_secundaria: corSecundaria,
+      });
 
-    setSalvando(false);
-
-    if (error) {
-      setErro(error.message);
-      return;
+      setNomeFantasia("");
+      setCnpj("");
+      setSlug("");
+      setWhatsapp("");
+      onSalvoComSucesso();
+      onFechar();
+    } catch (err: unknown) {
+      setErro(
+        err instanceof Error ? err.message : "Erro ao cadastrar distribuidora.",
+      );
+    } finally {
+      setSalvando(false);
     }
-
-    // Limpa o formulário, atualiza a tela principal e fecha o modal
-    setNomeFantasia("");
-    setCnpj("");
-    setSlug("");
-    setWhatsapp("");
-    onSalvoComSucesso();
-    onFechar();
   }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden">
-        {/* Cabeçalho do modal */}
         <div className="px-6 py-4 bg-[#1E2738] text-white flex items-center justify-between">
           <h2 className="text-lg font-bold">Nova Distribuidora Cliente</h2>
           <button
@@ -87,7 +80,6 @@ export function ModalEmpresa({
           </button>
         </div>
 
-        {/* Formulário */}
         <form onSubmit={handleSalvar} className="p-6 space-y-4">
           {erro && (
             <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-200">
@@ -95,7 +87,6 @@ export function ModalEmpresa({
             </div>
           )}
 
-          {/* Nome Fantasia */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Nome Fantasia *
@@ -110,7 +101,6 @@ export function ModalEmpresa({
             />
           </div>
 
-          {/* CNPJ e WhatsApp com máscaras automáticas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -142,7 +132,6 @@ export function ModalEmpresa({
             </div>
           </div>
 
-          {/* Link Público (Slug) */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Link do Delivery (Slug) *
@@ -161,7 +150,6 @@ export function ModalEmpresa({
             </div>
           </div>
 
-          {/* Cores White-Label */}
           <div className="grid grid-cols-2 gap-4 pt-2">
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-1">
@@ -198,7 +186,6 @@ export function ModalEmpresa({
             </div>
           </div>
 
-          {/* Botões de ação */}
           <div className="pt-4 border-t border-gray-200 flex justify-end gap-3">
             <button
               type="button"
