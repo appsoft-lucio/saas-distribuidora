@@ -58,3 +58,18 @@ export function mascaraTelefone(valor: string): string {
     .replace(/^(\d{2})(\d)/, "($1) $2") // Coloca parênteses no DDD
     .replace(/(\d{5})(\d)/, "$1-$2"); // Coloca o traço após os 5 primeiros números
 }
+
+export function mascaraCpfCnpj(valor: string): string {
+  const nums = valor.replace(/\D/g, "").slice(0, 14);
+  if (nums.length <= 11) {
+    return nums
+      .replace(/^(\d{3})(\d)/, "$1.$2")
+      .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/\.(\d{3})(\d)/, ".$1-$2");
+  }
+  return nums
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/\.(\d{3})(\d)/, ".$1/$2")
+    .replace(/(\d{4})(\d)/, "$1-$2");
+}

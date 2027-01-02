@@ -3,7 +3,7 @@ import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { Login } from "./pages/Login";
 import { ProdutosAdmin } from "./pages/admin/Produtos";
 import { SuperAdminEmpresas } from "./pages/superadmin/Empresas";
-
+import { ClientesAdmin } from "./pages/admin/Clientes";
 /**
  * Componente de proteção de rotas privadas.
  */
@@ -58,6 +58,14 @@ export function App() {
             element={<Navigate to="/admin/produtos" replace />}
           />
           <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route
+            path="/admin/clientes"
+            element={
+              <RotaProtegida>
+                <ClientesAdmin />
+              </RotaProtegida>
+            }
+          />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
