@@ -3,6 +3,7 @@ import { X, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { produtoService } from "../../services/produtoService";
 import { UploadFotoProduto } from "./UploadFotoProduto";
+import { EntradaEstoqueProduto } from "./EntradaEstoqueProduto";
 
 interface ModalProdutoProps {
   aberto: boolean;
@@ -26,6 +27,9 @@ export function ModalProduto({
 
   const [nome, setNome] = useState("");
   const [estoqueInicial, setEstoqueInicial] = useState("0");
+  const [modoEstoque, setModoEstoque] = useState<"unidade" | "fardo">(
+    "unidade",
+  );
   const [disponivelDelivery, setDisponivelDelivery] = useState(true);
   const [disponivelB2b, setDisponivelB2b] = useState(true);
   const [arquivoImagem, setArquivoImagem] = useState<File | null>(null);
@@ -49,6 +53,11 @@ export function ModalProduto({
   ]);
 
   if (!aberto) return null;
+
+  // Pega o fator da embalagem de fardo (ou maior embalagem cadastrada)
+  const embalagemFardo =
+    embalagens.find((e) => e.fator_conversao > 1) || embalagens[0];
+  const fatorFardo = Math.max(1, Number(embalagemFardo?.fator_conversao || 1));
 
   function selecionarImagem(file: File) {
     if (file.size > 2 * 1024 * 1024) {
@@ -91,10 +100,15 @@ export function ModalProduto({
         ? await produtoService.uploadImagem(perfil.empresa_id, arquivoImagem)
         : null;
 
+      const estoqueCalculado =
+        modoEstoque === "fardo"
+          ? Number(estoqueInicial) * fatorFardo
+          : Number(estoqueInicial);
+
       await produtoService.criarComEmbalagens({
         empresa_id: perfil.empresa_id,
         nome,
-        estoque_atual: Number(estoqueInicial),
+        estoque_atual: estoqueCalculado,
         disponivel_delivery: disponivelDelivery,
         disponivel_b2b: disponivelB2b,
         imagem_url: imagemUrl,
@@ -108,6 +122,7 @@ export function ModalProduto({
 
       setNome("");
       setEstoqueInicial("0");
+      setModoEstoque("unidade");
       removerImagem();
       onSalvoComSucesso();
       onFechar();
@@ -161,19 +176,13 @@ export function ModalProduto({
                 />
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Estoque (Unid.) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  min="0"
-                  value={estoqueInicial}
-                  onChange={(e) => setEstoqueInicial(e.target.value)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                />
-              </div>
+              <EntradaEstoqueProduto
+                quantidade={estoqueInicial}
+                onQuantidadeChange={setEstoqueInicial}
+                modo={modoEstoque}
+                onModoChange={setModoEstoque}
+                fatorFardo={fatorFardo}
+              />
             </div>
           </div>
 
