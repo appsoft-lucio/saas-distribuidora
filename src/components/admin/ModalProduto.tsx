@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { X, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { produtoService } from "../../services/produtoService";
+import { UploadFotoProduto } from "./UploadFotoProduto";
 
 interface ModalProdutoProps {
   aberto: boolean;
@@ -27,6 +28,8 @@ export function ModalProduto({
   const [estoqueInicial, setEstoqueInicial] = useState("0");
   const [disponivelDelivery, setDisponivelDelivery] = useState(true);
   const [disponivelB2b, setDisponivelB2b] = useState(true);
+  const [arquivoImagem, setArquivoImagem] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -47,22 +50,20 @@ export function ModalProduto({
 
   if (!aberto) return null;
 
-  function adicionarEmbalagem() {
-    setEmbalagens([
-      ...embalagens,
-      {
-        descricao: "",
-        fator_conversao: 1,
-        preco_varejo: "",
-        preco_atacado: "",
-      },
-    ]);
+  function selecionarImagem(file: File) {
+    if (file.size > 2 * 1024 * 1024) {
+      setErro("A imagem deve ter no máximo 2MB.");
+      return;
+    }
+    setErro("");
+    setArquivoImagem(file);
+    setPreviewUrl(URL.createObjectURL(file));
   }
 
-  function removerEmbalagem(index: number) {
-    if (embalagens.length > 1) {
-      setEmbalagens(embalagens.filter((_, i) => i !== index));
-    }
+  function removerImagem() {
+    setArquivoImagem(null);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
   }
 
   function atualizarEmbalagem(
@@ -77,18 +78,26 @@ export function ModalProduto({
 
   async function handleSalvar(e: FormEvent) {
     e.preventDefault();
-    if (!perfil?.empresa_id) return;
+    if (!perfil?.empresa_id) {
+      setErro("Nenhuma distribuidora vinculada ao usuário logado.");
+      return;
+    }
 
     setSalvando(true);
     setErro("");
 
     try {
+      const imagemUrl = arquivoImagem
+        ? await produtoService.uploadImagem(perfil.empresa_id, arquivoImagem)
+        : null;
+
       await produtoService.criarComEmbalagens({
         empresa_id: perfil.empresa_id,
         nome,
         estoque_atual: Number(estoqueInicial),
         disponivel_delivery: disponivelDelivery,
         disponivel_b2b: disponivelB2b,
+        imagem_url: imagemUrl,
         embalagens: embalagens.map((emb) => ({
           descricao: emb.descricao,
           fator_conversao: Number(emb.fator_conversao),
@@ -99,6 +108,7 @@ export function ModalProduto({
 
       setNome("");
       setEstoqueInicial("0");
+      removerImagem();
       onSalvoComSucesso();
       onFechar();
     } catch (err: unknown) {
@@ -110,15 +120,13 @@ export function ModalProduto({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#1E2738]">
-            Cadastrar Nova Bebida
-          </h2>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 bg-[#1E2738] text-white flex items-center justify-between">
+          <h2 className="text-lg font-bold">Cadastrar Nova Bebida</h2>
           <button
             type="button"
             onClick={onFechar}
-            className="text-gray-400 hover:text-gray-600 cursor-pointer"
+            className="text-gray-300 hover:text-white cursor-pointer"
           >
             <X className="w-6 h-6" />
           </button>
@@ -126,42 +134,50 @@ export function ModalProduto({
 
         <form onSubmit={handleSalvar} className="p-6 overflow-y-auto space-y-5">
           {erro && (
-            <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg">
+            <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-200">
               {erro}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="md:col-span-2">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Nome do Produto *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="Ex: Cerveja Pilsen 350ml"
-                value={nome}
-                onChange={(e) => setNome(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              />
-            </div>
+          <div className="flex flex-col sm:flex-row gap-4 items-start">
+            <UploadFotoProduto
+              previewUrl={previewUrl}
+              onSelecionar={selecionarImagem}
+              onRemover={removerImagem}
+            />
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Estoque (Unid.) *
-              </label>
-              <input
-                type="number"
-                required
-                min="0"
-                value={estoqueInicial}
-                onChange={(e) => setEstoqueInicial(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-              />
+            <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Nome do Produto *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="Ex: Cerveja Pilsen 350ml"
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Estoque (Unid.) *
+                </label>
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  value={estoqueInicial}
+                  onChange={(e) => setEstoqueInicial(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="flex gap-6 text-sm">
+          <div className="flex gap-6 text-sm text-gray-700">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -187,16 +203,26 @@ export function ModalProduto({
               </h3>
               <button
                 type="button"
-                onClick={adicionarEmbalagem}
+                onClick={() =>
+                  setEmbalagens([
+                    ...embalagens,
+                    {
+                      descricao: "",
+                      fator_conversao: 1,
+                      preco_varejo: "",
+                      preco_atacado: "",
+                    },
+                  ])
+                }
                 className="text-xs flex items-center gap-1 text-[#FF7A00] font-semibold cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Adicionar Formato
               </button>
             </div>
 
-            {embalagens.map((emb, index) => (
+            {embalagens.map((emb, idx) => (
               <div
-                key={index}
+                key={idx}
                 className="grid grid-cols-12 gap-2 items-end bg-gray-50 p-3 rounded-lg border border-gray-200"
               >
                 <div className="col-span-4">
@@ -208,7 +234,7 @@ export function ModalProduto({
                     required
                     value={emb.descricao}
                     onChange={(e) =>
-                      atualizarEmbalagem(index, "descricao", e.target.value)
+                      atualizarEmbalagem(idx, "descricao", e.target.value)
                     }
                     className="w-full px-2 py-1.5 text-sm bg-white border border-gray-300 rounded-md"
                   />
@@ -224,7 +250,7 @@ export function ModalProduto({
                     value={emb.fator_conversao}
                     onChange={(e) =>
                       atualizarEmbalagem(
-                        index,
+                        idx,
                         "fator_conversao",
                         Number(e.target.value),
                       )
@@ -242,7 +268,7 @@ export function ModalProduto({
                     required
                     value={emb.preco_varejo}
                     onChange={(e) =>
-                      atualizarEmbalagem(index, "preco_varejo", e.target.value)
+                      atualizarEmbalagem(idx, "preco_varejo", e.target.value)
                     }
                     className="w-full px-2 py-1.5 text-sm bg-white border border-gray-300 rounded-md"
                   />
@@ -257,7 +283,7 @@ export function ModalProduto({
                     required
                     value={emb.preco_atacado}
                     onChange={(e) =>
-                      atualizarEmbalagem(index, "preco_atacado", e.target.value)
+                      atualizarEmbalagem(idx, "preco_atacado", e.target.value)
                     }
                     className="w-full px-2 py-1.5 text-sm bg-white border border-gray-300 rounded-md"
                   />
@@ -265,7 +291,10 @@ export function ModalProduto({
                 <div className="col-span-1 flex justify-end">
                   <button
                     type="button"
-                    onClick={() => removerEmbalagem(index)}
+                    onClick={() =>
+                      embalagens.length > 1 &&
+                      setEmbalagens(embalagens.filter((_, i) => i !== idx))
+                    }
                     disabled={embalagens.length === 1}
                     className="p-1.5 text-gray-400 hover:text-red-500 disabled:opacity-30 cursor-pointer"
                   >
