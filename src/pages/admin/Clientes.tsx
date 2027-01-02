@@ -7,18 +7,29 @@ import {
 } from "../../services/clienteService";
 import { AdminLayout } from "../../components/admin/AdminLayout";
 import { ModalCliente } from "../../components/admin/ModalCliente";
+import { ModalMembroEquipe } from "../../components/admin/ModalMembroEquipe";
 import type { Cliente } from "../../types/database";
 
+/**
+ * Tela de Gestão de Clientes (Delivery/B2B) e Equipe de Vendas da Distribuidora.
+ */
 export function ClientesAdmin() {
   const { perfil } = useAuth();
 
+  // Controla qual aba está visível ('clientes' ou 'equipe')
   const [aba, setAba] = useState<"clientes" | "equipe">("clientes");
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [equipe, setEquipe] = useState<MembroEquipe[]>([]);
   const [busca, setBusca] = useState("");
   const [carregando, setCarregando] = useState(true);
-  const [modalAberto, setModalAberto] = useState(false);
 
+  // Controla a abertura dos dois modais de cadastro
+  const [modalClienteAberto, setModalClienteAberto] = useState(false);
+  const [modalEquipeAberto, setModalEquipeAberto] = useState(false);
+
+  /**
+   * Carrega em paralelo a lista de clientes e a equipe da distribuidora logada.
+   */
   async function carregarDados() {
     if (!perfil?.empresa_id) return;
     setCarregando(true);
@@ -38,7 +49,10 @@ export function ClientesAdmin() {
     carregarDados();
   }, [perfil?.empresa_id]);
 
+  // Filtra apenas os vendedores para preencher o seletor dentro do ModalCliente
   const vendedores = equipe.filter((m) => m.papel === "vendedor");
+
+  // Filtra os clientes pelo termo digitado na barra de busca
   const clientesFiltrados = clientes.filter(
     (c) =>
       c.nome_razao.toLowerCase().includes(busca.toLowerCase()) ||
@@ -49,7 +63,7 @@ export function ClientesAdmin() {
 
   return (
     <AdminLayout titulo="Clientes & Equipe de Vendas">
-      {/* Abas */}
+      {/* Navegação por Abas */}
       <div className="flex gap-2 mb-6 border-b border-gray-200 pb-3">
         <button
           type="button"
@@ -94,7 +108,7 @@ export function ClientesAdmin() {
 
             <button
               type="button"
-              onClick={() => setModalAberto(true)}
+              onClick={() => setModalClienteAberto(true)}
               className="flex items-center justify-center gap-2 bg-[#FF7A00] hover:bg-[#e56d00] text-white font-semibold px-4 py-2 rounded-lg cursor-pointer"
             >
               <Plus className="w-5 h-5" />
@@ -165,42 +179,65 @@ export function ClientesAdmin() {
           )}
         </>
       ) : (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
-                <th className="py-3.5 px-4">Nome</th>
-                <th className="py-3.5 px-4">Função</th>
-                <th className="py-3.5 px-4">Telefone</th>
-                <th className="py-3.5 px-4">Comissão</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 text-sm">
-              {equipe.map((m) => (
-                <tr key={m.id} className="hover:bg-gray-50">
-                  <td className="py-3.5 px-4 font-semibold text-[#1E2738] flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-[#FF7A00]" />
-                    <span>{m.nome}</span>
-                  </td>
-                  <td className="py-3.5 px-4 capitalize">{m.papel}</td>
-                  <td className="py-3.5 px-4 text-gray-600">
-                    {m.telefone || "-"}
-                  </td>
-                  <td className="py-3.5 px-4 font-semibold text-[#FF7A00]">
-                    {Number(m.comissao_percentual).toFixed(1)}%
-                  </td>
+        <>
+          <div className="flex justify-between items-center mb-6">
+            <p className="text-sm text-gray-500">
+              Cadastre representantes externos, operadores de estoque e
+              entregadores.
+            </p>
+            <button
+              type="button"
+              onClick={() => setModalEquipeAberto(true)}
+              className="flex items-center justify-center gap-2 bg-[#FF7A00] hover:bg-[#e56d00] text-white font-semibold px-4 py-2 rounded-lg cursor-pointer"
+            >
+              <Plus className="w-5 h-5" />
+              <span>Novo Vendedor / Equipe</span>
+            </button>
+          </div>
+
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gray-50 border-b border-gray-200 text-xs uppercase text-gray-500">
+                  <th className="py-3.5 px-4">Nome</th>
+                  <th className="py-3.5 px-4">Função</th>
+                  <th className="py-3.5 px-4">Telefone</th>
+                  <th className="py-3.5 px-4">Comissão</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-gray-100 text-sm">
+                {equipe.map((m) => (
+                  <tr key={m.id} className="hover:bg-gray-50">
+                    <td className="py-3.5 px-4 font-semibold text-[#1E2738] flex items-center gap-2">
+                      <UserCheck className="w-4 h-4 text-[#FF7A00]" />
+                      <span>{m.nome}</span>
+                    </td>
+                    <td className="py-3.5 px-4 capitalize">{m.papel}</td>
+                    <td className="py-3.5 px-4 text-gray-600">
+                      {m.telefone || "-"}
+                    </td>
+                    <td className="py-3.5 px-4 font-semibold text-[#FF7A00]">
+                      {Number(m.comissao_percentual).toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <ModalCliente
-        aberto={modalAberto}
-        onFechar={() => setModalAberto(false)}
+        aberto={modalClienteAberto}
+        onFechar={() => setModalClienteAberto(false)}
         onSalvoComSucesso={carregarDados}
         vendedores={vendedores}
+      />
+
+      <ModalMembroEquipe
+        aberto={modalEquipeAberto}
+        onFechar={() => setModalEquipeAberto(false)}
+        onSalvoComSucesso={carregarDados}
       />
     </AdminLayout>
   );
